@@ -3,9 +3,11 @@ import { useVybe } from '../context/VybeContext';
 import { Compass, ShieldAlert, ArrowLeft, Radio } from 'lucide-react';
 
 export const RandomConnectScreen: React.FC = () => {
-  const { isConnectingRandom, startRandomConnect, leaveRandomConnect, setCurrentScreen } = useVybe();
+  const { profile, isConnectingRandom, startRandomConnect, leaveRandomConnect, setCurrentScreen } = useVybe();
+  const isRandomDisabled = profile?.allow_random_connect === false;
 
   const handleStartMatch = async () => {
+    if (isRandomDisabled) return;
     await startRandomConnect();
   };
 
@@ -14,7 +16,7 @@ export const RandomConnectScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-6 flex flex-col justify-between pb-24">
+    <div className="w-full min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-6 flex flex-col justify-between pb-24">
       <div>
         <button
           onClick={() => {
@@ -37,7 +39,20 @@ export const RandomConnectScreen: React.FC = () => {
       </div>
 
       <div className="my-auto text-center py-8">
-        {isConnectingRandom ? (
+        {isRandomDisabled ? (
+          <div className="p-5 rounded-3xl bg-[#1E1A2B] border border-[#EC4899]/30 space-y-3">
+            <p className="text-sm font-bold text-[#F4F1FA]">Random Matching is Paused</p>
+            <p className="text-xs text-[#9A94AE] leading-relaxed">
+              You disabled &ldquo;Allow Random Matching&rdquo; in Privacy Controls. Enable it to connect with new people.
+            </p>
+            <button
+              onClick={() => setCurrentScreen('privacy')}
+              className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] text-xs font-bold text-[#F4F1FA] shadow-md shadow-[#8B5CF6]/20"
+            >
+              Open Privacy Controls
+            </button>
+          </div>
+        ) : isConnectingRandom ? (
           <div className="space-y-6">
             <div className="relative w-40 h-40 mx-auto flex items-center justify-center">
               <div className="absolute inset-0 rounded-full border border-[#8B5CF6]/30 animate-radar-ping" />

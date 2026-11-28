@@ -30,7 +30,7 @@ export const InAppNotificationToast: React.FC<InAppNotificationToastProps> = ({
         <div className="flex items-center space-x-3 min-w-0 pr-2">
           <div className="relative shrink-0">
             <img
-              src={notification.avatarUrl || 'https://api.dicebear.com/7.x/bottts/svg?seed=vybe_toast'}
+              src={notification.avatarUrl || 'https://api.dicebear.com/7.x/bottts/svg?seed=vaanix_toast'}
               alt="sender"
               className="w-10 h-10 rounded-xl object-cover bg-[#0E0B16] border border-[#8B5CF6]/30"
             />

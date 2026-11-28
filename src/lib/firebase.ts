@@ -64,6 +64,7 @@ export function handleFirestoreError(
 }
 
 export async function testConnection(): Promise<void> {
+  if (!auth.currentUser) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -73,7 +74,11 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-testConnection();
+auth.authStateReady().then(() => {
+  if (auth.currentUser) {
+    testConnection();
+  }
+});
 
 export function toIsoString(val: unknown): string {
   if (!val) return new Date().toISOString();

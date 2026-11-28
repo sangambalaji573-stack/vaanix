@@ -41,7 +41,6 @@ export const ChatScreen: React.FC<{ isRandomMode?: boolean }> = ({ isRandomMode 
   } = useVybe();
 
   const [text, setText] = useState('');
-  const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
   const [showFriendModal, setShowFriendModal] = useState(false);
@@ -181,7 +180,24 @@ export const ChatScreen: React.FC<{ isRandomMode?: boolean }> = ({ isRandomMode 
     if (activeConversation?.id) {
       fetchMessages(activeConversation.id);
     }
+    setText('');
+    setIsSelectionMode(false);
+    setSelectedMessageIds(new Set());
+    setReactingMessage(null);
+    setShowEllipsisMenu(false);
+    setShowDeleteModal(false);
+    setShowClearModal(false);
+    setShowFriendModal(false);
+    setShowReportModal(false);
+    setShowBlockModal(false);
   }, [activeConversation?.id, fetchMessages]);
+
+  useEffect(() => {
+    if (showFriendModal) {
+      setCustomNameInput(currentSavedName || '');
+      setNicknameSavedNotice(false);
+    }
+  }, [showFriendModal, currentSavedName]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -219,6 +235,21 @@ export const ChatScreen: React.FC<{ isRandomMode?: boolean }> = ({ isRandomMode 
     setChatNotice('Report submitted for review. Thank you for keeping Vaanix safe.');
     setTimeout(() => setChatNotice(null), 3000);
   };
+
+  if (!activeConversation) {
+    return (
+      <div className="w-full min-h-screen bg-[#0E0B16] text-[#F4F1FA] flex flex-col items-center justify-center p-6 text-center space-y-4">
+        <p className="text-sm font-bold text-[#F4F1FA]">No active conversation selected</p>
+        <p className="text-xs text-[#9A94AE]">Choose a chat from your inbox or start a new connection.</p>
+        <button
+          onClick={() => setCurrentScreen('home')}
+          className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] text-xs font-bold text-[#F4F1FA] shadow-lg shadow-[#8B5CF6]/25"
+        >
+          Back to Chats
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full min-h-screen bg-[#0E0B16] text-[#F4F1FA] flex flex-col justify-between">
@@ -709,13 +740,13 @@ export const ChatScreen: React.FC<{ isRandomMode?: boolean }> = ({ isRandomMode 
       )}
 
       {/* MULTIPLE MESSAGE DELETION MODAL */}
-      {showDeleteModal && (selectedMessageIds.size > 0 || selectedMessage) && (
+      {showDeleteModal && selectedMessageIds.size > 0 && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4">
           <div className="bg-[#1E1A2B] border border-[#8B5CF6]/30 rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
             <div className="flex items-center space-x-2 text-[#EC4899]">
               <Trash2 className="w-5 h-5" />
               <h3 className="text-lg font-black text-[#F4F1FA]">
-                Delete {selectedMessageIds.size || 1} Message{(selectedMessageIds.size || 1) > 1 ? 's' : ''}
+                Delete {selectedMessageIds.size} Message{selectedMessageIds.size > 1 ? 's' : ''}
               </h3>
             </div>
 
@@ -810,9 +841,10 @@ export const ChatScreen: React.FC<{ isRandomMode?: boolean }> = ({ isRandomMode 
               <label className="text-xs font-bold text-[#F4F1FA]">Edit Friend Nickname (Private to you)</label>
               <input
                 type="text"
-                defaultValue={currentSavedName || ''}
+                value={customNameInput}
                 onChange={(e) => setCustomNameInput(e.target.value)}
                 placeholder="e.g. My Bestie ⚡"
+                maxLength={50}
                 className="w-full bg-[#0E0B16] border border-[#1E1A2B] rounded-xl p-3 text-xs text-[#F4F1FA] placeholder-[#9A94AE] focus:outline-none focus:border-[#8B5CF6] transition"
               />
               <button

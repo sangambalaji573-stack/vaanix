@@ -11,9 +11,18 @@ const PREF_SOUND_ENABLED = 'vybe_pref_sound_enabled';
 
 // Web Audio API context for zero-asset melodic chimes
 let audioCtx: AudioContext | null = null;
+let hasUserInteracted = false;
+
+if (typeof window !== 'undefined') {
+  const markInteracted = () => {
+    hasUserInteracted = true;
+  };
+  window.addEventListener('pointerdown', markInteracted, { once: true, passive: true });
+  window.addEventListener('keydown', markInteracted, { once: true, passive: true });
+}
 
 function getAudioContext(): AudioContext | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined' || !hasUserInteracted) return null;
   if (!audioCtx) {
     const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
     if (AudioCtxClass) {
@@ -161,7 +170,7 @@ export function sendBrowserPushNotification(options: PushNotificationOptions) {
       notification.close();
     };
   } catch (err) {
-    console.warn('VYBE: Browser notification could not be created:', err);
+    console.warn('Vaanix: Browser notification could not be created:', err);
   }
 }
 

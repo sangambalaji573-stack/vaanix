@@ -22,7 +22,7 @@ import {
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType, toIsoString } from '../lib/firebase';
+import { auth, db, googleProvider, handleFirestoreError, OperationType, testConnection, toIsoString } from '../lib/firebase';
 import { Profile, Conversation, Message, MessageReaction, ConnectionRequest } from '../types/database';
 import {
   getNotificationPermission,
@@ -173,6 +173,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [peerProfiles, setPeerProfiles] = useState<Record<string, Profile>>({});
   const [clearedAtMap, setClearedAtMap] = useState<Record<string, string | null>>({});
   const [rawConversations, setRawConversations] = useState<any[]>([]);
+  const [rawActiveMessages, setRawActiveMessages] = useState<Message[]>([]);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [isConnectingRandom, setIsConnectingRandom] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -184,6 +185,9 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const peerProfilesRef = useRef<Record<string, Profile>>({});
   peerProfilesRef.current = peerProfiles;
+
+  const conversationsRef = useRef<Conversation[]>([]);
+  conversationsRef.current = conversations;
 
   const activeConversationRef = useRef<Conversation | null>(null);
   activeConversationRef.current = activeConversation;
@@ -204,15 +208,9 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => clearTimeout(timer);
   }, [inAppToast]);
 
-  // Auto-request browser notification permission
+  // Sync notification permission state on mount without triggering gestureless browser prompt
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      if (Notification.permission === 'default') {
-        Notification.requestPermission()
-          .then((status) => setNotificationPermission(status as NotificationPermissionState))
-          .catch(() => {});
-      }
-    }
+    setNotificationPermission(getNotificationPermission());
   }, []);
 
   // Helper: fetch and cache a public user profile
@@ -328,6 +326,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
+      testConnection();
       await bootstrapUserInFirestore(fbUser);
       setUser({
         id: fbUser.uid,
@@ -350,6 +349,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const uid = user.id;
 
     const handleVisibility = () => {
+      if (!auth.currentUser) return;
       const online = document.visibilityState === 'visible';
       updateDoc(doc(db, 'users', uid), {
         is_online: online,
@@ -482,15 +482,12 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const openConversationById = useCallback(
     (convoId: string) => {
-      setConversations((curList) => {
-        const target = curList.find((c) => c.id === convoId);
-        if (target) {
-          setActiveConversation(target);
-        }
-        return curList;
-      });
+      const target = conversationsRef.current.find((c) => c.id === convoId);
       setInAppToast(null);
-      setCurrentScreen('chat');
+      if (target) {
+        setActiveConversation(target);
+        setCurrentScreen(target.type === 'random' ? 'random_chat' : 'chat');
+      }
     },
     []
   );
@@ -681,8 +678,21 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setActiveConversation((prevActive) => {
       if (!prevActive) return null;
+      const prevPeerId =
+        prevActive.peer_profile?.id ||
+        (prevActive.participant_ids || []).find((p) => p !== uid) ||
+        '';
+      if (prevPeerId && blockedUserIds.includes(prevPeerId)) {
+        return null;
+      }
       const updated = list.find((c) => c.id === prevActive.id);
-      if (!updated) return null;
+      if (!updated) {
+        const refreshedPeer = prevPeerId ? peerProfiles[prevPeerId] || prevActive.peer_profile : prevActive.peer_profile;
+        if (refreshedPeer !== prevActive.peer_profile) {
+          return { ...prevActive, peer_profile: refreshedPeer };
+        }
+        return prevActive;
+      }
       if (
         prevActive.updated_at === updated.updated_at &&
         prevActive.type === updated.type &&
@@ -703,21 +713,21 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Real-time messages subscription for activeConversation
   useEffect(() => {
     if (!authReady || !user?.id || !activeConversation?.id) {
+      setRawActiveMessages([]);
       setMessages([]);
       return;
     }
 
     const uid = user.id;
     const convoId = activeConversation.id;
-    let currentClearedAt: string | null = clearedAtMap[convoId] || null;
 
     const unsubParticipant = onSnapshot(
       doc(db, 'conversations', convoId, 'participants', uid),
       (pSnap) => {
         if (pSnap.exists()) {
           const pd = pSnap.data();
-          currentClearedAt = pd.cleared_history_at ? toIsoString(pd.cleared_history_at) : null;
-          setClearedAtMap((prev) => ({ ...prev, [convoId]: currentClearedAt }));
+          const clearedIso = pd.cleared_history_at ? toIsoString(pd.cleared_history_at) : null;
+          setClearedAtMap((prev) => ({ ...prev, [convoId]: clearedIso }));
         }
       },
       (err) => handleFirestoreError(err, OperationType.GET, `conversations/${convoId}/participants/${uid}`)
@@ -737,9 +747,6 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         snap.forEach((mDoc) => {
           const d = mDoc.data();
           const createdIso = toIsoString(d.created_at);
-          if (currentClearedAt && new Date(createdIso).getTime() <= new Date(currentClearedAt).getTime()) {
-            return;
-          }
           const deletedFor: string[] = Array.isArray(d.deleted_for_user_ids) ? d.deleted_for_user_ids : [];
           if (deletedFor.includes(uid)) {
             return;
@@ -770,12 +777,12 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
 
         mapped.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-        setMessages(mapped);
+        setRawActiveMessages(mapped);
 
-        // Acknowledge read receipts in real time
+        // Acknowledge read receipts in real time (bounded below Firestore 500-op batch limit)
         if (unreadToAck.length > 0) {
           const batch = writeBatch(db);
-          for (const mId of unreadToAck) {
+          for (const mId of unreadToAck.slice(0, 450)) {
             batch.update(doc(db, 'conversations', convoId, 'messages', mId), {
               read_at: serverTimestamp(),
               updated_at: serverTimestamp(),
@@ -792,6 +799,22 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       unsubMessages();
     };
   }, [authReady, user?.id, activeConversation?.id]);
+
+  // Keep visible messages synchronized with cleared_history_at even if participant doc arrives after messages
+  useEffect(() => {
+    const convoId = activeConversation?.id;
+    if (!convoId) {
+      setMessages([]);
+      return;
+    }
+    const clearedAt = clearedAtMap[convoId];
+    if (!clearedAt) {
+      setMessages(rawActiveMessages);
+      return;
+    }
+    const clearedTime = new Date(clearedAt).getTime();
+    setMessages(rawActiveMessages.filter((m) => new Date(m.created_at).getTime() > clearedTime));
+  }, [rawActiveMessages, activeConversation?.id, clearedAtMap]);
 
   // Real-time Find My Vibe matchmaking listener when waiting in queue
   useEffect(() => {
@@ -822,6 +845,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
               setActiveConversation(fullConvo);
               setIsConnectingRandom(false);
               setCurrentScreen('random_chat');
+              deleteDoc(doc(db, 'random_queue', uid)).catch(() => {});
             }
           } catch (err) {
             handleFirestoreError(err, OperationType.GET, `conversations/${convoId}`);
@@ -833,6 +857,29 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return () => unsubQueue();
   }, [authReady, user?.id, isConnectingRandom, ensurePeerProfile]);
+
+  // Cancel active random matchmaking if user navigates away or closes the tab
+  useEffect(() => {
+    if (!authReady || !user?.id || !isConnectingRandom) return;
+    const uid = user.id;
+
+    if (currentScreen !== 'random_connect') {
+      setIsConnectingRandom(false);
+      deleteDoc(doc(db, 'random_queue', uid)).catch(() => {});
+      return;
+    }
+
+    const handlePageHide = () => {
+      deleteDoc(doc(db, 'random_queue', uid)).catch(() => {});
+    };
+
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('beforeunload', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('beforeunload', handlePageHide);
+    };
+  }, [authReady, user?.id, isConnectingRandom, currentScreen]);
 
   // Actions
   const signInWithGoogle = async (): Promise<{ success: boolean; error?: string }> => {
@@ -890,7 +937,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, message: 'Display name cannot be empty.' };
     }
     const nextBio = (updates.bio ?? profile.bio).trim().slice(0, 140);
-    const nextAvatar = (updates.avatar_url ?? profile.avatar_url).trim().slice(0, 300);
+    const nextAvatar = (updates.avatar_url ?? profile.avatar_url).trim().slice(0, 300) || profile.avatar_url;
 
     try {
       const batch = writeBatch(db);
@@ -957,7 +1004,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const participantIds =
       activeConversation.participant_ids && activeConversation.participant_ids.length === 2
         ? activeConversation.participant_ids
-        : [uid, activeConversation.peer_profile?.id || ''].filter(Boolean);
+        : [uid, activeConversation.peer_profile?.id || ''].filter(Boolean).sort();
 
     if (participantIds.length !== 2) return false;
 
@@ -1040,10 +1087,11 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const uid = user.id;
     const convoId = activeConversation.id;
     const msgRef = doc(db, 'conversations', convoId, 'messages', messageId);
+    const convoRef = doc(db, 'conversations', convoId);
 
     try {
       await runTransaction(db, async (tx) => {
-        const snap = await tx.get(msgRef);
+        const [snap, convoSnap] = await Promise.all([tx.get(msgRef), tx.get(convoRef)]);
         if (!snap.exists()) return;
         const data = snap.data();
 
@@ -1064,8 +1112,8 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
               updated_at: serverTimestamp(),
             });
           }
-          if (activeConversation.last_message?.id === messageId) {
-            tx.update(doc(db, 'conversations', convoId), {
+          if (convoSnap.exists() && convoSnap.data().last_message_id === messageId) {
+            tx.update(convoRef, {
               last_message_content: 'This message was deleted',
               last_message_deleted: true,
               updated_at: serverTimestamp(),
@@ -1083,11 +1131,23 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!user?.id) return false;
     const uid = user.id;
     const path = `conversations/${convoId}/participants/${uid}`;
+    const participantRef = doc(db, 'conversations', convoId, 'participants', uid);
     try {
-      await updateDoc(doc(db, 'conversations', convoId, 'participants', uid), {
+      const pSnap = await getDoc(participantRef);
+      if (!pSnap.exists()) {
+        await setDoc(participantRef, {
+          user_id: uid,
+          conversation_id: convoId,
+          cleared_history_at: null,
+          joined_at: serverTimestamp(),
+          updated_at: serverTimestamp(),
+        });
+      }
+      await updateDoc(participantRef, {
         cleared_history_at: serverTimestamp(),
         updated_at: serverTimestamp(),
       });
+      setClearedAtMap((prev) => ({ ...prev, [convoId]: new Date().toISOString() }));
       setMessages([]);
       return true;
     } catch (err) {
@@ -1300,21 +1360,31 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const startRandomConnect = async (): Promise<string | null> => {
     if (!user?.id) return null;
+    if (profile?.allow_random_connect === false) return null;
     const uid = user.id;
     setIsConnectingRandom(true);
 
     try {
-      // Check waiting pool for an eligible peer
+      // Check waiting pool for an eligible peer (ignore stale entries > 3 mins old)
       const waitingSnap = await getDocs(
         query(collection(db, 'random_queue'), where('status', '==', 'waiting'))
       );
 
+      const staleCutoff = Date.now() - 3 * 60 * 1000;
       const candidates = waitingSnap.docs
         .map((d) => d.data())
-        .filter((q) => q.user_id !== uid && !blockedUserIds.includes(q.user_id));
+        .filter((q) => {
+          if (!q.user_id || q.user_id === uid || blockedUserIds.includes(q.user_id)) return false;
+          const updatedMs = q.updated_at ? new Date(toIsoString(q.updated_at)).getTime() : 0;
+          return updatedMs >= staleCutoff;
+        });
 
       for (const candidate of candidates) {
         const peerId = candidate.user_id as string;
+        const candidateProf = await ensurePeerProfile(peerId);
+        if (!candidateProf || candidateProf.allow_random_connect === false) {
+          continue;
+        }
         const convoId = makeRandomConvoId(uid, peerId);
         const peerQueueRef = doc(db, 'random_queue', peerId);
         const convoRef = doc(db, 'conversations', convoId);
@@ -1506,7 +1576,7 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
-    if (user?.id) {
+    if (user?.id && profile && auth.currentUser) {
       await updateDoc(doc(db, 'users', user.id), {
         is_online: false,
         last_seen: serverTimestamp(),
@@ -1521,7 +1591,11 @@ export const VybeProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!user?.id || !auth.currentUser) return false;
     const uid = user.id;
     try {
+      const queueSnap = await getDoc(doc(db, 'random_queue', uid));
       const batch = writeBatch(db);
+      if (queueSnap.exists()) {
+        batch.delete(doc(db, 'random_queue', uid));
+      }
       if (profile?.username) {
         batch.delete(doc(db, 'usernames', profile.username));
       }

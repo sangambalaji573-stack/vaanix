@@ -172,9 +172,9 @@ const ConversationRow: React.FC<{
   return (
     <div
       onClick={onClick}
-      className="flex items-center justify-between p-4 hover:bg-[#1E1A2B]/70 transition cursor-pointer active:bg-[#1E1A2B]"
+      className="flex items-center justify-between gap-3 p-4 hover:bg-[#1E1A2B]/70 transition cursor-pointer active:bg-[#1E1A2B]"
     >
-      <div className="flex items-center space-x-3 min-w-0">
+      <div className="flex items-center space-x-3 flex-1 min-w-0">
         <div className="relative shrink-0">
           <img
             src={peer?.avatar_url || 'https://api.dicebear.com/7.x/bottts/svg?seed=robot_girl_nova'}
@@ -185,11 +185,11 @@ const ConversationRow: React.FC<{
             <span className="absolute bottom-0 right-0 w-3 h-3 bg-[#34F5C5] rounded-full ring-2 ring-[#0E0B16]" />
           )}
         </div>
-        <div className="min-w-0">
-          <div className="flex items-center space-x-1.5">
-            <span className="font-bold text-sm text-[#F4F1FA] truncate max-w-[140px]">{primaryName}</span>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center space-x-1.5 min-w-0">
+            <span className="font-bold text-sm text-[#F4F1FA] truncate">{primaryName}</span>
             {customNickname && (
-              <span className="text-[10px] text-[#9A94AE] font-normal truncate">@{peer?.username}</span>
+              <span className="text-[10px] text-[#9A94AE] font-normal truncate shrink-0">@{peer?.username}</span>
             )}
             {convo.type === 'random' && (
               <span className="text-[9px] bg-[#1E1A2B] text-[#34F5C5] border border-[#34F5C5]/40 px-1.5 py-0.5 rounded-full shrink-0 font-medium">
@@ -197,7 +197,7 @@ const ConversationRow: React.FC<{
               </span>
             )}
           </div>
-          <p className="text-xs text-[#9A94AE] truncate max-w-[200px] mt-0.5">
+          <p className="text-xs text-[#9A94AE] truncate mt-0.5">
             {convo.last_message?.is_deleted_for_everyone
               ? 'This message was deleted'
               : convo.last_message?.content || 'Tap to open conversation'}

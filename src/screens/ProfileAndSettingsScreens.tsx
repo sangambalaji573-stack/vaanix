@@ -38,8 +38,9 @@ export const MyProfileScreen: React.FC = () => {
       setDisplayName(profile.display_name);
       setBio(profile.bio);
       setAvatarUrl(profile.avatar_url);
+      setAvatarTab(profile.avatar_url?.toLowerCase().includes('girl') ? 'girl' : 'boy');
     }
-  }, [profile?.id]);
+  }, [profile]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,26 +53,31 @@ export const MyProfileScreen: React.FC = () => {
     }
 
     setSaving(true);
-    const res = await updateProfile({
-      username: username.trim(),
-      display_name: displayName.trim(),
-      bio: bio.trim(),
-      avatar_url: avatarUrl.trim(),
-    });
-    setSaving(false);
+    try {
+      const res = await updateProfile({
+        username: username.trim(),
+        display_name: displayName.trim(),
+        bio: bio.trim(),
+        avatar_url: avatarUrl.trim(),
+      });
 
-    if (res.success) {
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
-    } else {
-      setErrorMsg(res.message || 'Could not update profile.');
+      if (res.success) {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2000);
+      } else {
+        setErrorMsg(res.message || 'Could not update profile.');
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not update profile.');
+    } finally {
+      setSaving(false);
     }
   };
 
   const currentPresets = avatarTab === 'boy' ? ROBOT_BOY_PRESETS : ROBOT_GIRL_PRESETS;
 
   return (
-    <div className="min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24 space-y-6 max-w-md mx-auto">
+    <div className="w-full min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24 space-y-6">
       <div className="flex items-center space-x-2">
         <button
           onClick={() => setCurrentScreen('home')}
@@ -224,7 +230,7 @@ export const FavouritesScreen: React.FC = () => {
   const favourites = conversations.filter((c) => c.is_favourite);
 
   return (
-    <div className="min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24 max-w-md mx-auto">
+    <div className="w-full min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24">
       <div className="mt-2 mb-6">
         <h2 className="text-2xl font-black flex items-center space-x-2 text-[#F4F1FA]">
           <span>Favourite Chats</span>
@@ -302,7 +308,7 @@ export const SettingsScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24 space-y-6 max-w-md mx-auto">
+    <div className="w-full min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24 space-y-6">
       <div className="mt-2">
         <h2 className="text-2xl font-black text-[#F4F1FA]">Settings</h2>
         <p className="text-xs text-[#9A94AE] mt-1">Manage security, privacy, and account settings.</p>
@@ -510,7 +516,7 @@ export const PrivacyScreen: React.FC = () => {
   const [allowRandom, setAllowRandom] = useState(profile?.allow_random_connect ?? true);
 
   return (
-    <div className="min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24 space-y-6 max-w-md mx-auto">
+    <div className="w-full min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24 space-y-6">
       <div className="flex items-center space-x-2">
         <button
           onClick={() => setCurrentScreen('settings')}
@@ -562,7 +568,7 @@ export const SafetyCenterScreen: React.FC = () => {
   const { setCurrentScreen } = useVybe();
 
   return (
-    <div className="min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24 space-y-6 max-w-md mx-auto">
+    <div className="w-full min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24 space-y-6">
       <div className="flex items-center space-x-2">
         <button
           onClick={() => setCurrentScreen('settings')}
@@ -603,7 +609,7 @@ export const BlockedUsersScreen: React.FC = () => {
   const { blockedUserIds, blockedProfiles, unblockUser, setCurrentScreen } = useVybe();
 
   return (
-    <div className="min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24 space-y-6 max-w-md mx-auto">
+    <div className="w-full min-h-screen bg-[#0E0B16] text-[#F4F1FA] p-4 pb-24 space-y-6">
       <div className="flex items-center space-x-2">
         <button
           onClick={() => setCurrentScreen('settings')}
