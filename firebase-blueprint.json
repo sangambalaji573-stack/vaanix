@@ -1,0 +1,558 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public non-PII profile for a VYBE user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128
+        },
+        "username": {
+          "type": "string",
+          "description": "Unique lowercase handle.",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "display_name": {
+          "type": "string",
+          "description": "User display name.",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "avatar_url": {
+          "type": "string",
+          "description": "Avatar URL.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short user bio.",
+          "maxLength": 140
+        },
+        "is_online": {
+          "type": "boolean",
+          "description": "Online presence flag."
+        },
+        "last_seen": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last activity."
+        },
+        "show_last_seen": {
+          "type": "boolean",
+          "description": "Privacy preference for showing online/last seen status."
+        },
+        "allow_random_connect": {
+          "type": "boolean",
+          "description": "Privacy preference for opting into random matchmaking."
+        },
+        "theme_preference": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "UI theme preference."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "display_name",
+        "avatar_url",
+        "bio",
+        "is_online",
+        "last_seen",
+        "show_last_seen",
+        "allow_random_connect",
+        "theme_preference",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Strictly isolated PII document for a user.",
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["user_id", "email", "created_at", "updated_at"]
+    },
+    "UsernameIndex": {
+      "title": "UsernameIndex",
+      "description": "Reservation index mapping unique usernames to user UIDs.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "user_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["username", "user_id", "created_at"]
+    },
+    "SavedFriendName": {
+      "title": "SavedFriendName",
+      "description": "Owner-private custom nickname for a friend.",
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "friend_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "custom_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["user_id", "friend_id", "custom_name", "created_at", "updated_at"]
+    },
+    "FavouriteChat": {
+      "title": "FavouriteChat",
+      "description": "Owner-private pinned conversation reference.",
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "conversation_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["user_id", "conversation_id", "created_at"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Owner-private blocked user record.",
+      "type": "object",
+      "properties": {
+        "blocker_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "blocked_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["blocker_id", "blocked_id", "created_at"]
+    },
+    "ConnectionCode": {
+      "title": "ConnectionCode",
+      "description": "Single-use 6-character alphanumeric friend connection code.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "user_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "is_redeemed": {
+          "type": "boolean"
+        },
+        "redeemed_by": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "user_id", "is_redeemed", "redeemed_by", "expires_at", "created_at", "updated_at"]
+    },
+    "ConnectionRequest": {
+      "title": "ConnectionRequest",
+      "description": "Friend connection request created atomically upon redeeming a code.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sender_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "receiver_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "code_used": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "rejected"]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "sender_id", "receiver_id", "code_used", "status", "created_at", "updated_at"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "1-on-1 direct or random chat room.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "type": {
+          "type": "string",
+          "enum": ["direct", "random"]
+        },
+        "participant_ids": {
+          "type": "array",
+          "description": "Bounded 2-element list of participant UIDs."
+        },
+        "created_by": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "last_message_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "last_message_content": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "last_message_sender_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "last_message_deleted": {
+          "type": "boolean"
+        },
+        "last_message_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "participant_ids",
+        "created_by",
+        "last_message_id",
+        "last_message_content",
+        "last_message_sender_id",
+        "last_message_deleted",
+        "last_message_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "ConversationParticipant": {
+      "title": "ConversationParticipant",
+      "description": "Per-participant chat metadata such as clear-chat timestamp.",
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "conversation_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "cleared_history_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "joined_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["user_id", "conversation_id", "cleared_history_at", "joined_at", "updated_at"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Real-time chat message with read receipts, reactions, and dual deletion.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "conversation_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sender_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "participant_ids": {
+          "type": "array",
+          "description": "Bounded 2-element list of participant UIDs copied from parent conversation."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "is_deleted_for_everyone": {
+          "type": "boolean"
+        },
+        "deleted_for_user_ids": {
+          "type": "array",
+          "description": "Bounded list (0..2) of UIDs who hid this message locally."
+        },
+        "reactions": {
+          "type": "array",
+          "description": "Bounded list (0..2) of 'uid|emoji' strings."
+        },
+        "delivered_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "read_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "conversation_id",
+        "sender_id",
+        "participant_ids",
+        "content",
+        "is_deleted_for_everyone",
+        "deleted_for_user_ids",
+        "reactions",
+        "delivered_at",
+        "read_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "RandomQueueEntry": {
+      "title": "RandomQueueEntry",
+      "description": "Real-time Find My Vibe matchmaking queue document.",
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "matched", "cancelled"]
+        },
+        "matched_conversation_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "matched_with": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["user_id", "status", "matched_conversation_id", "matched_with", "created_at", "updated_at"]
+    },
+    "SafetyReport": {
+      "title": "SafetyReport",
+      "description": "Immutable user safety report.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reporter_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reported_user_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "conversation_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["harassment", "bullying", "spam", "inappropriate_content", "suspicious_account"]
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "reporter_id", "reported_user_id", "conversation_id", "reason", "details", "created_at"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public user profiles (no PII)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strictly owner-only PII subcollection (email)."
+    },
+    "/usernames/{username}": {
+      "schema": { "$ref": "#/entities/UsernameIndex" },
+      "description": "Username reservation index."
+    },
+    "/users/{userId}/saved_names/{friendId}": {
+      "schema": { "$ref": "#/entities/SavedFriendName" },
+      "description": "Owner-private custom friend nicknames."
+    },
+    "/users/{userId}/favourites/{conversationId}": {
+      "schema": { "$ref": "#/entities/FavouriteChat" },
+      "description": "Owner-private pinned conversations."
+    },
+    "/users/{userId}/blocked/{blockedId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Owner-private blocked users list."
+    },
+    "/connection_codes/{code}": {
+      "schema": { "$ref": "#/entities/ConnectionCode" },
+      "description": "Single-use 6-character friend connection codes."
+    },
+    "/connection_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/ConnectionRequest" },
+      "description": "Friend connection requests."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "1-on-1 direct and random conversations."
+    },
+    "/conversations/{conversationId}/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/ConversationParticipant" },
+      "description": "Per-participant conversation metadata (clear-chat state)."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Messages belonging to a conversation."
+    },
+    "/random_queue/{userId}": {
+      "schema": { "$ref": "#/entities/RandomQueueEntry" },
+      "description": "Real-time random matchmaking queue."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SafetyReport" },
+      "description": "Safety reports submitted by users."
+    }
+  }
+}

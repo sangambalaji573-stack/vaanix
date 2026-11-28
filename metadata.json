@@ -1,0 +1,6 @@
+{
+  "name": "VYBE — Real-Time Gen Z Messaging",
+  "description": "An email-authenticated, phone-free Gen Z real-time messaging application with single-use connection codes, atomic matchmaking, private nicknames, and dual message deletion.",
+  "requestFramePermissions": ["notifications"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
